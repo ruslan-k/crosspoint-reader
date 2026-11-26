@@ -24,6 +24,9 @@ jobs:
           - release_env: picco-gh_release
             rc_env: picco-gh_release_rc
             device: picco
+          - release_env: onepage-gh_release
+            rc_env: onepage-gh_release_rc
+            device: onepage
     steps:
       - uses: actions/checkout@v6
         with:
