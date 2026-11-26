@@ -101,8 +101,6 @@ jobs:
         include:
           - env: picco
             asset: firmware-picco.bin
-          - env: onepage
-            asset: firmware-onepage.bin
     steps:
       - uses: actions/checkout@v6
         with:

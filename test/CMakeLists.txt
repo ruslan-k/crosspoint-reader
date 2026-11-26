@@ -111,10 +111,18 @@ add_subdirectory(ai_prefetch)
 
 # The EPUB sentence boundary helper is hardware-independent C++20.
 add_executable(ai_sentence_utils ai_sentence/AiSentenceUtilsTest.cpp)
-add_test(NAME ai_sentence_utils COMMAND ai_sentence_utils)
-
 add_executable(ai_api_endpoint ai_sentence/AiApiEndpointTest.cpp)
-add_test(NAME ai_api_endpoint COMMAND ai_api_endpoint)
+add_executable(ai_cache_server_url ai_cache_server_url/AiCacheServerUrlTest.cpp)
+add_executable(ai_source_language
+  ai_source_language/AiSourceLanguageTest.cpp
+  ${REPO_ROOT}/src/util/AiSourceLanguage.cpp
+)
+foreach(target ai_sentence_utils ai_api_endpoint ai_cache_server_url ai_source_language)
+  target_include_directories(${target} PRIVATE ${REPO_ROOT}/src)
+  # These standalone tests use assert(), including in Release builds.
+  target_compile_options(${target} PRIVATE -UNDEBUG)
+  add_test(NAME ${target} COMMAND ${target})
+endforeach()
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 add_test(NAME secureclient_ca_patch COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/scripts/patch_wolfssl.py --self-test)
