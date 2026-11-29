@@ -228,6 +228,34 @@ def russian_ratio(text):
     return sum(1 for w in words if re.search(r"[\u0400-\u04FF]", w)) / len(words)
 
 
+def translatable_words(text):
+    """Words a translation must actually change: no digits, URLs or ALL-CAPS.
+
+    Roman numerals ("II."), edition notes ("MILLENNIUM FULCRUM") and URLs are
+    output verbatim in any correct translation, so they prove nothing.
+    """
+    cleaned = re.sub(r"\S*(?:https?://|www\.|\w+\.(?:org|com|net|io)/)\S*", " ", text)
+    cleaned = re.sub(r"\b[A-Z]{2,}\b", " ", cleaned)
+    cleaned = re.sub(r"\b[IVXLCDM]{1,7}\b\.?", " ", cleaned)
+    return re.findall(r"[A-Za-z\u0400-\u04FF][A-Za-z\u0400-\u04FF'-]*", cleaned)
+
+
+def named_language_quote(source, translation):
+    """Describe a verbatim foreign-language quotation, if that is the case.
+
+    Conan Doyle quotes French and Latin on purpose; keeping such a quotation in
+    its own language is correct, so the Russian share must not judge it.
+    """
+    if not re.search(r"[\u00C0-\u024F]", source):
+        return ""
+    # Three or more Latin words in a row inside the output: a quoted phrase,
+    # not a stray name or a single token.
+    word = r"[A-Za-z\u00C0-\u024F][A-Za-z\u00C0-\u024F'\u2019]*"
+    run = rf"{word}(?:[\s,;:—–-]+{word}){{2,}}"
+    return "quotation" if re.search(run, translation) and \
+        len(re.findall(word, translation)) >= 3 else ""
+
+
 def quality_issues(source, translation):
     """Reject empty or untranslated output, tolerate Latin that a text needs.
 
@@ -240,10 +268,12 @@ def quality_issues(source, translation):
         return ["empty"]
     issues = []
     tr_stripped = translation.strip()
-    # Ornamental separators ("* * *") have no words and are copied verbatim.
-    if tr_stripped == source.strip() and re.search(r"[A-Za-z\u0400-\u04FF]", source):
+    # Copies are only wrong when the source holds translatable words: chapter
+    # numerals ("II.") and ornaments ("* * *") are kept verbatim by design.
+    if tr_stripped == source.strip() and translatable_words(source):
         issues.append("untranslated_copy")
-    elif len(source.split()) >= 3 and russian_ratio(tr_stripped) < 0.5:
+    elif len(source.split()) >= 3 and russian_ratio(tr_stripped) < 0.5 \
+            and "quotation" not in named_language_quote(source, tr_stripped):
         issues.append("not_translated")
     return issues
 
