@@ -15,6 +15,7 @@ server = read("src/network/CrossPointWebServer.cpp")
 settings = read("src/network/html/SettingsPage.html")
 foreground = read("src/activities/reader/AiSentenceTranslationActivity.cpp")
 prefetch = read("src/activities/reader/AiSentencePrefetchSession.cpp")
+policy = read("src/util/AiCompletionPolicy.h")
 
 # Four well-defined options; default preserves existing firmware/provider behavior.
 for value in ("default", "low", "medium", "high"):
@@ -49,17 +50,19 @@ assert 'cfg.cert_pem = ai_translation::ROOTS;' in prefetch
 assert 'esp_http_client_perform(job.client)' in prefetch
 
 
-# OpenCode Go hy4-flash-free uses none and 4096 in both paths, without
-# changing the persisted choice or the behavior of other endpoints.
-assert 'job->scope.model == "hy4-flash-free" && ai_endpoint::isOpenCodeGoUrl(job->url)' in prefetch
-assert 'fastHy4 ? std::string_view("none")' in prefetch
-assert 'fastHy4 ? 4096u : 2048u' in prefetch
+# OpenCode Go fast models (hy4-flash-free, deepseek-v4.1-flash) always use
+# effort none and a 4096 budget in both paths, without changing the persisted
+# choice or the behavior of other endpoints.
+assert 'isFastGo' in policy
+assert 'model == "hy4-flash-free" || model == "deepseek-v4.1-flash"' in policy
+assert 'isFastGo(model, url) ? "none" : configured.c_str()' in policy
+assert 'const bool fastGo = ai_completion::isFastGo(job->scope.model, job->url);' in prefetch
+assert 'const unsigned maxTokens = fastGo ? 4096u : 2048u;' in prefetch
 assert 'request.integer(maxTokens)' in prefetch
 assert 'effort=%.*s budget=%u' in prefetch
 assert 'job->gemini ? "ignored-gemini"' in prefetch
-assert 'const bool fastHy4 = config.getModel() == "hy4-flash-free" && ai_endpoint::isOpenCodeGoUrl(url);' in foreground
-assert 'const char* reasoningEffort = fastHy4 ? "none" : config.getReasoningEffort().c_str();' in foreground
-assert 'req["max_tokens"] = fastHy4 ? 4096u : ai_completion::maxOutputTokens(generationAttempt_);' in foreground
+assert 'const bool fastGo = ai_completion::isFastGo(config.getModel(), url);' in foreground
+assert 'req["max_tokens"] = fastGo ? 4096u : ai_completion::maxOutputTokens(generationAttempt_);' in foreground
 assert 'LOG_INF("AI", "Reasoning effort: %s", gemini ? "ignored-gemini" : reasoningEffort);' in foreground
 
 print("AI reasoning-effort selector/persistence/request contracts passed")

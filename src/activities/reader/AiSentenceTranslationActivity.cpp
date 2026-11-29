@@ -467,7 +467,7 @@ bool AiSentenceTranslationActivity::translate(std::string& sentenceTranslation) 
   }
 
   // Keep effort selection identical in foreground and background prefetch.
-  const bool fastHy4 = ai_completion::isHy4Go(config.getModel(), url);
+  const bool fastGo = ai_completion::isFastGo(config.getModel(), url);
   const char* reasoningEffort = ai_completion::reasoningEffort(config.getModel(), url, config.getReasoningEffort());
 
   const std::string prompt =
@@ -485,7 +485,7 @@ bool AiSentenceTranslationActivity::translate(std::string& sentenceTranslation) 
     if (strcmp(reasoningEffort, "default") != 0) req["reasoning_effort"] = reasoningEffort;
     // Chat-completions max_tokens includes hidden reasoning for some models.
     // Use a larger cap and retry once ONLY if finish_reason reports a limit.
-    req["max_tokens"] = fastHy4 ? 4096u : ai_completion::maxOutputTokens(generationAttempt_);
+    req["max_tokens"] = fastGo ? 4096u : ai_completion::maxOutputTokens(generationAttempt_);
     JsonObject msg = req["messages"].to<JsonArray>().add<JsonObject>();
     msg["role"] = "user";
     msg["content"] = prompt;
