@@ -9,7 +9,7 @@ of waiting for a per-sentence network request.
 
 - Python 3, standard library only
 - `hermes` on `PATH` and signed in to the model/provider used by `build_aic.py`
-  (currently `hy4-flash-free` / `opencode-go`, `reasoning=none`)
+  (currently `deepseek-v4.1-flash` / `opencode-go`, `reasoning=none`)
 - The EPUB and its SHA-256 (both are sent by the reader)
 
 ## Run
