@@ -212,20 +212,39 @@ def parse_ndjson(raw, keys):
     return out
 
 
-def latin_leftover(translation):
-    """Flag any Latin-script word in Russian output, copied or hallucinated."""
-    return bool(re.findall(r"[A-Za-z]{3,}", translation))
+def russian_ratio(text):
+    """Share of Russian among the words that can be translated at all.
+
+    Tokens carrying a digit, a dot or a slash are kept verbatim by design
+    ("www.gutenberg.org/ebooks/11", "3.0"), so they must not count as untranslated.
+    """
+    # URLs are one token: their parts must not read as untranslated words.
+    cleaned = re.sub(r"\S*(?:https?://|www\.|\w+\.(?:org|com|net|io)/)\S*", " ", text)
+    # ALL-CAPS runs are titles and edition notes, kept verbatim by design.
+    cleaned = re.sub(r"\b[A-Z]{2,}\b", " ", cleaned)
+    words = re.findall(r"[A-Za-z\u0400-\u04FF][A-Za-z\u0400-\u04FF'-]*", cleaned)
+    if not words:
+        return 1.0
+    return sum(1 for w in words if re.search(r"[\u0400-\u04FF]", w)) / len(words)
 
 
 def quality_issues(source, translation):
-    """Reject empty, copied or English-leaking translations."""
-    issues = []
+    """Reject empty or untranslated output, tolerate Latin that a text needs.
+
+    Real books keep Latin on purpose: chapter numerals ("ГЛАВА XII."), URLs,
+    edition notes, foreign phrases ("Où est ma chatte?"), brand names. Rejecting
+    those threw away whole 16-sentence batches, so the test is now "did this
+    turn into Russian?" rather than "is there any Latin left?".
+    """
     if not translation or not translation.strip():
-        issues.append("empty")
-    if latin_leftover(translation):
-        issues.append("latin_leftover")
-    if translation and translation.strip() == source.strip():
+        return ["empty"]
+    issues = []
+    tr_stripped = translation.strip()
+    # Ornamental separators ("* * *") have no words and are copied verbatim.
+    if tr_stripped == source.strip() and re.search(r"[A-Za-z\u0400-\u04FF]", source):
         issues.append("untranslated_copy")
+    elif len(source.split()) >= 3 and russian_ratio(tr_stripped) < 0.5:
+        issues.append("not_translated")
     return issues
 
 
