@@ -21,10 +21,11 @@ int main() {
 
   // Both foreground and batch prefetch call this single effective effort policy.
   const std::string go = "https://opencode.ai/inference/go/openai/v1/chat/completions";
-  assert(ai_completion::isHy4Go("hy4-flash-free", go));
-  assert(!ai_completion::isHy4Go("other-model", go));
-  assert(ai_completion::reasoningEffort("hy4-flash-free", go, "default") == std::string_view("low"));
-  assert(ai_completion::reasoningEffort("hy4-flash-free", go, "high") == std::string_view("low"));
+  assert(ai_completion::isFastGo("hy4-flash-free", go));
+  assert(ai_completion::isFastGo("deepseek-v4.1-flash", go));
+  assert(!ai_completion::isFastGo("other-model", go));
+  assert(ai_completion::reasoningEffort("hy4-flash-free", go, "default") == std::string_view("none"));
+  assert(ai_completion::reasoningEffort("deepseek-v4.1-flash", go, "high") == std::string_view("none"));
   assert(ai_completion::reasoningEffort("other-model", go, "medium") == std::string_view("medium"));
   assert(ai_completion::reasoningEffort("hy4-flash-free", "https://api.example/v1", "high") ==
          std::string_view("high"));

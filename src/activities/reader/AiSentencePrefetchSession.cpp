@@ -873,11 +873,11 @@ bool AiSentencePrefetchSession::launchBatch() {
   job->streaming = job->scope.url != gNonStreamingEndpoint;
   if (!job->streaming) LOG_INF("AI_PRE", "Using non-streaming compatibility mode for this endpoint");
   const bool endpointReady = buildUrl(job->url, job->scope.model, job->gemini, job->streaming);
-  const bool fastHy4 = ai_completion::isHy4Go(job->scope.model, job->url);
+  const bool fastGo = ai_completion::isFastGo(job->scope.model, job->url);
   const std::string_view reasoningEffort =
       ai_completion::reasoningEffort(job->scope.model, job->url, AI_TRANSLATION_STORE.getReasoningEffort());
   // A single 4096-token request allows headroom if the gateway still emits reasoning.
-  const unsigned maxTokens = fastHy4 ? 4096u : 2048u;
+  const unsigned maxTokens = fastGo ? 4096u : 2048u;
   bool requestReady =
       endpointReady && buildRequest(job->batch, job->gemini, job->streaming, job->scope.model, reasoningEffort, maxTokens,
                                     reinterpret_cast<char*>(job->body.get()), MAX_BATCH_BODY, job->bodyBytes);
