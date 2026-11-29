@@ -28,6 +28,13 @@ assert gen.quality_issues("Oh dear!", "О боже, well") == []
 # Ornamental separators carry no words and come back verbatim.
 assert gen.quality_issues("* * * * * * * * * * * *", "* * * * * * * * * * * *") == []
 
+# Chapter numerals and ornaments are kept verbatim by any correct translation.
+assert gen.quality_issues("II.", "II.") == []
+assert gen.quality_issues("THE RED-HEADED LEAGUE", "THE RED-HEADED LEAGUE") == []
+# A foreign quotation kept in its own language is correct, not untranslated.
+assert gen.quality_issues("“L’homme c’est rien—l’œuvre c’est tout,” as Gustave Flaubert wrote",
+                          "«L’homme c’est rien — l’œuvre c’est tout», — как писал Гюстав Флобер") == []
+
 # Untranslated or barely translated output is still rejected.
 assert gen.quality_issues("Hello there", "") == ["empty"]
 assert "untranslated_copy" in gen.quality_issues("Hello there friend", "Hello there friend")
