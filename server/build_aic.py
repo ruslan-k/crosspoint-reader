@@ -248,7 +248,7 @@ def translate_batch(batch, ctx, all_records, offset):
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         f.write(prompt)
     cmd = ["hermes", "chat", "--query-file", pf, "--oneshot", "-Q", "--reasoning", "none",
-           "--toolsets", "", "-m", "hy4-flash-free", "--provider", "opencode-go",
+           "--toolsets", "", "-m", "deepseek-v4.1-flash", "--provider", "opencode-go",
            "--max-turns", "1", "--run-budget", "180"]
     try:
         raw = subprocess.run(cmd, capture_output=True, text=True, timeout=240).stdout
