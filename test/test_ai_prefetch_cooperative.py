@@ -51,7 +51,8 @@ for path in ('["choices"][0]["delta"]["content"]', '["choices"][0]["message"]["c
     assert path in prefetch, path
 assert "vTaskDeleteWithCaps(nullptr)" in prefetch
 assert "std::atomic<bool> gPrefetchTaskBusy" in prefetch
-assert "worker_->cancel.store(true, std::memory_order_release)" in prefetch
+assert "auto worker = std::move(worker_);" in prefetch
+assert "worker->cancel.store(true, std::memory_order_release)" in prefetch
 assert "void AiSentencePrefetchSession::runBatch(void* data)" in prefetch
 assert "std::atomic<bool> done{false}" in prefetch
 for banned in ("gPrefetchHttpBusy", "page_ = section_->loadPage"):
