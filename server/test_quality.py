@@ -2,6 +2,7 @@
 """Check quality rejection and server-side repair without network calls."""
 import importlib.util
 import os
+from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -52,9 +53,10 @@ server = load("server", "cache_server.py")
 source = "The cop watched the street"
 key = str(gen.fnv1a(source))
 results = {key: {"id": 0, "key": "00-0000", "translation": "The cop watched the street"}}
-server.gen.translate_batch = lambda batch, ctx, records, offset: {
-    0: {"id": 0, "key": "00-0000", "translation": "Коп наблюдал"}}
-bad, fixed = server.quality_repair("test", [{"sentence": source}], results, {})
+response = {0: {"id": 0, "key": f"00-{gen.fnv1a(source) & 0xffff:04x}", "translation": "Коп наблюдал"}}
+with patch.object(server.gen, "translate_batch", return_value=response) as translate:
+    bad, fixed = server.quality_repair("test", [{"sentence": source}], results, {})
+    assert translate.call_args.args[0] == [(0, {"sentence": source})]
 assert (bad, fixed) == (1, 1)
 assert results[key]["translation"] == "Коп наблюдал"
 assert results[key]["key"] == f"00-{gen.fnv1a(source) & 0xffff:04x}"

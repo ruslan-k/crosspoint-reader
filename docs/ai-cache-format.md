@@ -42,11 +42,13 @@ snapshot is usable, but only validated sentence translations are returned.
 ## Install and lifecycle
 
 Put **one** complete package alongside the EPUB, as
-`/Books/Example Book.epub.aic` for
-`/Books/Example Book.epub` (append `.aic` to the **exact device EPUB
+`/Novels/Example Book.epub.aic` for
+`/Novels/Example Book.epub` (append `.aic` to the **exact device EPUB
 path**, including its extension). The firmware only opens it when a Translate
 popup starts; it does not open the SD card during page turns. Write to a
 temporary filename and rename to `.aic` only after generator-side verification.
+On this fork's Picco build, the library index skips `/books` (case-insensitive).
+Use a different folder for indexed books, including OPDS downloads.
 
 The package is independent of BYOK URL/model credentials; Hermes uses its
 configured default model and the result is reusable offline even without an

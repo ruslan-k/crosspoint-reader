@@ -278,13 +278,14 @@ def quality_issues(source, translation):
     return issues
 
 
-def translate_batch(batch, ctx, all_records, offset):
+def translate_batch(batch, ctx, all_records, batch_size):
     payload = {"book": ctx, "sentences": []}
     keys = {}
-    for i, rec in enumerate(batch):
-        prev_text = all_records[offset + i - 1]["sentence"] if offset + i > 0 else ""
-        next_text = all_records[offset + i + 1]["sentence"] if offset + i + 1 < len(all_records) else ""
-        keys[i] = f"{i:02d}-{fnv1a(rec['sentence']) & 0xffff:04x}"
+    for i, (index, rec) in enumerate(batch):
+        # A resumed or repair batch can contain non-adjacent sentences.
+        prev_text = all_records[index - 1]["sentence"] if index else ""
+        next_text = all_records[index + 1]["sentence"] if index + 1 < len(all_records) else ""
+        keys[i] = f"{index % batch_size:02d}-{fnv1a(rec['sentence']) & 0xffff:04x}"
         payload["sentences"].append({
             "id": i,
             "key": keys[i],
@@ -305,18 +306,20 @@ def translate_batch(batch, ctx, all_records, offset):
         os.unlink(pf)
     out = parse_ndjson(raw, keys)
     for i, obj in out.items():
-        issues = quality_issues(batch[i]["sentence"], obj["translation"])
+        issues = quality_issues(batch[i][1]["sentence"], obj["translation"])
         if issues:
             raise ValueError(f"translation quality in sentence {i}: {','.join(issues)}")
     return out
 
 
 def pack(epub, records, translations, out_path, complete=True):
-    book_sha = hashlib.sha256(open(epub, "rb").read()).digest()
-    entries, payloads = [], []
+    with open(epub, "rb") as f:
+        book_sha = hashlib.sha256(f.read()).digest()
+    entries = []
     used = set()
     for rec in records:
-        tr = translations.get(str(fnv1a(rec["sentence"])))
+        key = fnv1a(rec["sentence"])
+        tr = translations.get(str(key))
         if not tr or not tr.get("translation"):
             continue
         src = rec["sentence"].encode()
@@ -325,7 +328,6 @@ def pack(epub, records, translations, out_path, complete=True):
             continue
         word_entries = []  # sentence-only cache (firmware 489fa697+)
         body = struct.pack("<IIHHI", len(src), len(dst), len(word_entries), 0, 0) + src + dst + b"".join(word_entries)
-        key = fnv1a(rec["sentence"])
         if key in used:
             continue
         used.add(key)
@@ -338,7 +340,8 @@ def pack(epub, records, translations, out_path, complete=True):
         data += body
     header = bytearray(96)
     header[0:8] = b"CPAICPK1"
-    struct.pack_into("<II", header, 8, 1, 1 if complete else 0)
+    complete = complete and bool(entries) and len(entries) == len(records)
+    struct.pack_into("<II", header, 8, 1, int(complete))
     header[16:48] = book_sha
     struct.pack_into("<II", header, 48, len(entries), 0)
     struct.pack_into("<QQQQ", header, 56, 96, len(index), 96 + len(index), 96 + len(index) + len(data))
@@ -346,7 +349,8 @@ def pack(epub, records, translations, out_path, complete=True):
     struct.pack_into("<I", header, 92, zlib.crc32(header[:92]))
     with open(out_path, "wb") as f:
         f.write(header + index + data)
-    return {"records": len(entries), "bytes": len(header) + len(index) + len(data), "book_sha": book_sha.hex()}
+    return {"records": len(entries), "bytes": len(header) + len(index) + len(data),
+            "book_sha": book_sha.hex(), "complete": complete}
 
 
 def main():
@@ -362,17 +366,16 @@ def main():
     print(f"sentences={len(records)}", flush=True)
     results = {}
     if os.path.exists(args.results):
-        results = json.load(open(args.results, encoding="utf-8"))
+        with open(args.results, encoding="utf-8") as f:
+            results = json.load(f)
     ctx = book_context(args.epub, records)
-    records_by_key = {str(fnv1a(r["sentence"])): i for i, r in enumerate(records)}
-    todo = [(records_by_key[str(fnv1a(r["sentence"]))], r) for r in records
-            if str(fnv1a(r["sentence"])) not in results]
+    todo = [(i, r) for i, r in enumerate(records) if str(fnv1a(r["sentence"])) not in results]
     print(f"todo={len(todo)}", flush=True)
     for start in range(0, len(todo), args.batch):
         chunk = todo[start:start + args.batch]
         for attempt in range(3):
             try:
-                resp = translate_batch([r for _, r in chunk], ctx, records, chunk[0][0])
+                resp = translate_batch(chunk, ctx, records, args.batch)
                 break
             except Exception as e:
                 print(f"batch {start} attempt {attempt}: {e}", flush=True)
@@ -382,7 +385,8 @@ def main():
             obj = resp.get(i)
             if obj and obj.get("translation"):
                 results[str(fnv1a(rec["sentence"]))] = obj
-        json.dump(results, open(args.results, "w", encoding="utf-8"), ensure_ascii=False)
+        with open(args.results, "w", encoding="utf-8") as f:
+            json.dump(results, f, ensure_ascii=False)
         print(f"done {min(start + args.batch, len(todo))}/{len(todo)} translated={len(results)}", flush=True)
     info = pack(args.epub, records, results, args.out, complete=(len(results) == len(records)))
     print("PACKED", json.dumps(info), flush=True)

@@ -41,8 +41,15 @@ the package is stored next to the EPUB.
 - `GET /api/cache/download?sha=...` → current `.aic` bytes with an
   `X-Aic-Sha256` header
 
-Jobs are resumable: translations are stored by FNV-1a hash of the normalized
-source sentence, so an interrupted job continues from where it stopped.
+Use one server process per `CP_CACHE_ROOT`. For recovery across host reboots,
+choose a persistent directory instead of `/tmp`. After a restart, the first
+status poll or repeat upload resumes a `queued` or `translating` book from its
+last saved batch. Concurrent requests for that SHA share one worker. A job
+that exhausts its retries with gaps reports `error` rather than polling forever;
+its partial package remains available. POST the book again to retry.
+
+Use the raw token in the reader settings. The reader URL-encodes it; manual
+clients must encode special characters too (for example, `+` as `%2B`).
 
 ## Remote access (Tailscale)
 
@@ -77,8 +84,9 @@ mapped through this prefix (404), so check
 
 ## Sentence alignment
 
-Each sentence in a batch has an `id` and a short `key` (batch position plus 16
-bits of FNV-1a of the source text). The model must echo both. A response line is
+Each sentence has a request-local `id` and a short `key` (original position
+modulo the batch size plus 16 bits of FNV-1a of the source text). Resumed and
+repair batches use the original neighbors for context. The model must echo both. A response line is
 accepted only when its key matches the expected sentence and all ids `0..N-1`
 appear exactly once; otherwise the batch is retried up to three times. This
 prevents a model numbering mistake from attaching a translation to the wrong
@@ -87,10 +95,9 @@ sentence. Increasing reasoning effort does not prevent this class of error.
 Each batch writes its prompt to a separate temporary file, so concurrent book
 jobs cannot overwrite each other's prompts.
 
-A batch is also rejected when the Russian output contains a Latin-script word
-(three letters or more), whether copied from the source or hallucinated. During
-the four-story test this caught a leaked `such` and `copa` in two sentences;
-both were retranslated and the packages repacked.
+The quality check rejects empty translations, untranslated copies of prose
+and mostly untranslated sentences. It allows isolated Latin words, URLs,
+chapter numerals and foreign quotations.
 
 At the end of each job the server applies the same check to every stored
 translation and re-translates flagged sentences (up to three attempts, a batch
@@ -101,7 +108,7 @@ fixed.
 ## Verification
 
 ```bash
-python3 test_alignment.py
+python3 -m unittest discover -s .
 python3 verify_aic.py book.epub <sha>/cache.aic <sha>/results.json
 ```
 
